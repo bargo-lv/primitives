@@ -1,0 +1,11 @@
+{
+  "name": "@bargo/active-inference",
+  "version": "0.1.0",
+  "private": true,
+  "license": "UNLICENSED",
+  "type": "module",
+  "description": "Uncertainty-driven fetch policy (directed foraging + Weitzman break-even stop) extracted from the production enrichment engine behind unbin.io. Refuted by a paired 91-SKU A/B, reworked to pro-rung-only, shipped default-OFF.",
+  "scripts": {
+    "test": "node --test \"test/**/*.test.mjs\""
+  }
+}
