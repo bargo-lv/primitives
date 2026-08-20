@@ -1,0 +1,11 @@
+{
+  "name": "@bargo/fusion",
+  "version": "0.1.0",
+  "private": true,
+  "license": "UNLICENSED",
+  "type": "module",
+  "description": "Trust-weighted truth-discovery fusion — per-field conflict resolution, Beta-Bernoulli source reputation with deterministic UCB exploration, append-only provenance observations, and gap/frontier computation — from the production enrichment engine behind unbin.io.",
+  "scripts": {
+    "test": "vitest run"
+  }
+}
