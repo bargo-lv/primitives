@@ -1,0 +1,32 @@
+{
+  "_note": "SYNTHETIC sample evidence for bin/fit.mjs — shaped like the production reliability curve (a large slightly-over-confident high bin, a sparse mixed mid bin, a near-zero coverage-miss bin) but generated for this work sample. Real evidence is built by the benchmark harness from agent-verified ground truth; see the SEAM note in bin/fit.mjs. Scores here are RAW (pre-calibration).",
+  "pairs": [
+    { "score": 0.02, "correct": false },
+    { "score": 0.03, "correct": false },
+    { "score": 0.05, "correct": false },
+    { "score": 0.44, "correct": false },
+    { "score": 0.46, "correct": false },
+    { "score": 0.48, "correct": true },
+    { "score": 0.5, "correct": false },
+    { "score": 0.82, "correct": true },
+    { "score": 0.83, "correct": true },
+    { "score": 0.84, "correct": false },
+    { "score": 0.85, "correct": true },
+    { "score": 0.85, "correct": true },
+    { "score": 0.86, "correct": true },
+    { "score": 0.86, "correct": false },
+    { "score": 0.87, "correct": true },
+    { "score": 0.87, "correct": true },
+    { "score": 0.88, "correct": true },
+    { "score": 0.88, "correct": true },
+    { "score": 0.89, "correct": true },
+    { "score": 0.89, "correct": false },
+    { "score": 0.9, "correct": true },
+    { "score": 0.9, "correct": true },
+    { "score": 0.91, "correct": true },
+    { "score": 0.92, "correct": true },
+    { "score": 0.93, "correct": true },
+    { "score": 0.94, "correct": true },
+    { "score": 0.95, "correct": true }
+  ]
+}

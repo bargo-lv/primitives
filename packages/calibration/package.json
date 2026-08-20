@@ -1,0 +1,11 @@
+{
+  "name": "@bargo/calibration",
+  "version": "0.1.0",
+  "private": true,
+  "license": "UNLICENSED",
+  "type": "module",
+  "description": "Fitted confidence calibrator (isotonic / Platt) + ECE drift monitor from the production enrichment engine behind unbin.io.",
+  "scripts": {
+    "test": "node --test \"test/*.test.mjs\""
+  }
+}
