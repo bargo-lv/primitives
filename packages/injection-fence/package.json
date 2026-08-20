@@ -1,0 +1,12 @@
+{
+  "name": "@bargo/injection-fence",
+  "version": "0.1.0",
+  "private": true,
+  "license": "UNLICENSED",
+  "type": "module",
+  "description": "Deterministic prompt-injection boundary for crawled content: untrusted-content envelope + fetch-target provenance gate + the paired system-prompt clause.",
+  "main": "src/injection-fence.mjs",
+  "scripts": {
+    "test": "node --test \"test/*.test.mjs\""
+  }
+}
