@@ -85,11 +85,12 @@ quarantine — with the cross-tenant/per-org sharing boundary enforced by constr
   made *every* reputation write throw; a bare `catch {}` swallowed it; the trust table
   stayed empty — which silently kept the downstream template-distillation and zero-LLM
   extraction paths from ever running. The fix (per-path parameter sets + a loud error
-  log) ships here with its full comment.
+  log) ships here with its full comment, plus a regression test that pins the
+  placeholder/param coherence of both write paths.
 - **Hand-tuned trust constants ship unchanged** (founder decision): floor/ceiling
   0.05/0.95, cold start 0.5, legacy step ±0.02, Laplace prior α=β=1, UCB bonus 1.0,
   agreement bump +0.1 capped at 0.98.
-- **Tests: 54 tests across 7 files, 737 test LOC** (`pnpm --filter @bargo/fusion test`),
+- **Tests: 59 tests across 8 files, 825 test LOC** (`pnpm --filter @bargo/fusion test`),
   including the UCB acceptance case (a fail-once-early host must outrank a well-sampled
   mediocre one) and the tier-isolation invariant (org id never reaches a cross-tenant
   writer).

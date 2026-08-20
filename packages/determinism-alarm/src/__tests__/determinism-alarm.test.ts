@@ -1,10 +1,11 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import {
   detectScoreRegressions,
   detectVisionDeadStreak,
   detectNoDataStreak,
   runDeterminismAlarms,
   recordSeamLiveness,
+  type ScoreTimeline,
 } from "../determinism_alarm.js";
 
 // GA-0161n — the prod determinism gate + silent-seam liveness detectors are PURE (SR-4), so the DONE gate
@@ -123,6 +124,24 @@ describe("GA-0161n runDeterminismAlarms — injected RunsSource + sinks", () => 
     expect(out.regressions).toEqual([]);
   });
 
+  it("coerces pg-wired string scores (NUMERIC[] arrives as text) instead of silently detecting nothing", async () => {
+    // pg returns NUMERIC[] as string[] — the engine's loadScoreHistory coerced with (r.scores ?? []).map(Number).
+    // A straight pg-wired RunsSource in plain JS hands the sweep string scores; without the coercion every
+    // entry fails Number.isFinite, the timeline empties, and the monitor silently reports zero regressions.
+    const gaugeSets: number[] = [];
+    const out = await runDeterminismAlarms(
+      {
+        loadScoreHistory: async () =>
+          [{ org_id: "o1", canonical_key: "acme|sku-001", scores: ["0.88", "0.69", "0.62"] }] as unknown as ScoreTimeline[],
+      },
+      30,
+      { determinismRegressions: { set: (v) => gaugeSets.push(v) } },
+    );
+    expect(out.regressions).toHaveLength(1);
+    expect(out.regressions[0]!.drop).toBeCloseTo(0.26, 5);
+    expect(gaugeSets).toEqual([1]);
+  });
+
   it("recordSeamLiveness counts dead seams into the gauge (0..2)", () => {
     const gaugeSets: number[] = [];
     const sinks = { seamLivenessAlarms: { set: (v: number) => gaugeSets.push(v) } };
@@ -130,5 +149,27 @@ describe("GA-0161n runDeterminismAlarms — injected RunsSource + sinks", () => 
     recordSeamLiveness({ visionDead: 3, noData: 0 }, sinks);
     recordSeamLiveness({ visionDead: 0, noData: 0 }, sinks);
     expect(gaugeSets).toEqual([2, 1, 0]);
+  });
+});
+
+describe("GA-0161n env tunables — engine env-config parity", () => {
+  it("treats a whitespace-only env value as unset and keeps the deterministic default", async () => {
+    // A declared-but-unset var (compose `VAR: ${VAR:-}` shape) can surface as empty OR whitespace-only.
+    // Number("  ") === 0 and is finite, so without trimming the drop threshold silently becomes 0
+    // (every 0.01 dip alarms) and the vision streak becomes 0 (one zero-cost run trips). The engine's
+    // env-config helper trims first; the inlined stub must match it.
+    vi.stubEnv("PRIM_DETERMINISM_DROP", "  ");
+    vi.stubEnv("PRIM_VISION_DEAD_STREAK", " ");
+    vi.resetModules();
+    try {
+      const fresh = await import("../determinism_alarm.js");
+      expect(fresh.SCORE_REGRESSION_DROP).toBe(0.1);
+      expect(fresh.VISION_DEAD_STREAK).toBe(3);
+      // downstream: with the defaults intact, a 0.01 dip must NOT alarm
+      expect(fresh.detectScoreRegressions([{ org_id: "o", canonical_key: "k", scores: [0.9, 0.89] }])).toHaveLength(0);
+    } finally {
+      vi.unstubAllEnvs();
+      vi.resetModules();
+    }
   });
 });

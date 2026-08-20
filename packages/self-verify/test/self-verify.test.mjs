@@ -74,6 +74,19 @@ test('valueAppearsIn — GA-0159d unit-anchored scaled variants (gt-029 class)',
   assert.equal(valueAppearsIn(0.01, 'Gewicht: 10 g', 'some_ratio'), false);
 });
 
+// The anchored scaled lanes must see the page's DECIMAL forms intact: the full digit-collapse turns "1,0"
+// into "10" / "10.0" into "100", handing the unit/label anchors a numerically DIFFERENT figure to match —
+// a page stating 1.0 g would "verify" a 10 g claim. Thousands-grouped page forms (the collapse the lane
+// actually needs) must still match.
+test('valueAppearsIn — anchored scaled lanes are decimal-safe (thousands-only collapse)', () => {
+  assert.equal(valueAppearsIn(0.01, 'Gewicht: 1,0 g', 'net_weight_kg'), false, 'a 1.0 g page cannot verify a 10 g claim');
+  assert.equal(valueAppearsIn(0.1, 'Weight: 10.0', 'net_weight_kg'), false, 'a 10.0 label cannot verify a 100 g claim');
+  assert.equal(valueAppearsIn(0.15, 'Gewicht 1,50 g', 'net_weight_kg'), false, 'a 1.50 g page cannot verify a 150 g claim');
+  // grouped-thousands page forms still match through the scaled anchor
+  assert.equal(valueAppearsIn(1.5, 'Gewicht 1.500 g', 'net_weight_kg'), true, 'EU-grouped 1.500 g is 1500 g');
+  assert.equal(valueAppearsIn(1.5, 'net weight 1 500 g', 'net_weight_kg'), true, 'space-grouped 1 500 g is 1500 g');
+});
+
 test('buildEvidenceIndex keys concatenated text + JSON by source_url', () => {
   const idx = buildEvidenceIndex({
     textEvidence: [{ text: 'weighs 1.09 kg', source_url: 'https://a.example/x' }],
@@ -267,11 +280,15 @@ test('verifyCitedValues — GA-0159e identity gate lanes (check-digit / mismatch
   });
   process.env.PRIM_EAN_IDENTITY_GATE = '1';
   try {
-    // (1) check-digit fail -> null even when printed on the page
-    const bad = mk('1234567890128');
-    // 1234567890128: compute — if the digit were valid this test would be wrong; assert behavior via result note
-    verifyCitedValues(bad, ev('barcode 1234567890128 listed here'), { sku });
-    if (bad[0].value !== null) throw new Error('expected check-digit lane to evaluate');
+    // (1) check-digit fail -> null even when the page is ANCHORED to this SKU (an anchor cannot save an
+    // invalid GTIN; anchoring the text pins the null on THIS lane, not the unanchored lane). 1234567890123's
+    // mod-10 digit computes to 8, not 3 — a genuinely failing check digit. (The previous fixture
+    // 1234567890128 was a VALID GTIN: the observed null came from the unanchored lane, and lane (1) was
+    // never exercised.)
+    const bad = mk('1234567890123');
+    verifyCitedValues(bad, ev('TWX-18 product page, barcode 1234567890123 listed here'), { sku });
+    assert.equal(bad[0].value, null);
+    assert.match(bad[0].note, /check-digit/);
     // (2) affirmative JSON-LD mpn mismatch + no text anchor -> null (the wrong-product class)
     const wrong = mk('8590001234563');
     verifyCitedValues(wrong, ev('barcode 8590001234563 great product', { mpn: 'OTHER-99' }), { sku });
@@ -425,6 +442,21 @@ test('verifyCitedValues — GA-0160b: a short/ambiguous value is kept when ANY o
     assert.equal(attrs[0].note, undefined, 'any-occurrence-anchored: no false-positive downgrade');
     assert.equal(r.downgraded.length, 0);
   } finally { delete process.env.PRIM_SV_IDENTITY; }
+});
+
+test('identityAnchoredNearValue — normId strips import-noise chars (the GA-0155g class)', () => {
+  const sku = { brand: 'ACMEFIX', product_name: 'B41MX8' }; // single model token, no mpn/ean
+  // the page window's own model string carries a stray noise char — the anchor must still land (a fixed
+  // separator allowlist would keep the `*` and permanently block the brand+model match: false downgrade)
+  assert.equal(
+    identityAnchoredNearValue('0.5', 'net_weight_kg', 'ACMEFIX B41MX*8 brass anchor, net weight 0.5 kg per box', sku),
+    'anchored',
+  );
+  // an all-noise placeholder mpn is NOT a usable identity — must read as unchecked, never a blind downgrade
+  assert.equal(
+    identityAnchoredNearValue('0.5', 'net_weight_kg', 'some page, net weight 0.5 kg', { mpn: '???' }),
+    'unchecked',
+  );
 });
 
 test('identityAnchoredNearValue — verdict lanes (unchecked / anchored / unanchored)', () => {

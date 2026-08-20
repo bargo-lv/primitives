@@ -74,6 +74,13 @@ test('GA-0146c rankFetches — a redundant retailer for an already-grounded resu
   assert.ok(Array.isArray(ranked));
 });
 
+test('GA-0146c rankFetches — drops zero-EXPECTED-REDUCTION candidates, not just zero-affinity URLs', () => {
+  // a fully grounded result: even a strong-affinity datasheet has nothing left to reduce ⇒ dropped
+  const fullyGrounded = { confidence: { net_weight_kg: 1, dimensions: 1, barcode: 1, primary_image: 1, specifications: 1, material: 1 } };
+  assert.deepEqual(rankFetches([DS, SHOP], fullyGrounded, EXPECTATIONS, opts), [],
+    'nothing left to reduce ⇒ nothing worth fetching (zero-ER dropped even at affinity 1.0)');
+});
+
 test('GA-0146c uncertaintyBreakEvenStop — stop when the best next fetch is not worth its cost', () => {
   // missing weight+dims + a datasheet candidate ⇒ high ΔU ⇒ worth a cheap fetch ⇒ do NOT stop
   assert.equal(
@@ -83,6 +90,14 @@ test('GA-0146c uncertaintyBreakEvenStop — stop when the best next fetch is not
   assert.equal(
     uncertaintyBreakEvenStop({ result: missingWeight, expectations: EXPECTATIONS, candidates: [], projectedCostCents: 3, attrValue: 5, fieldConfidence }),
     true, 'no candidates ⇒ nothing to reduce ⇒ stop');
+  // the invariant holds even when the projected cost is zero or omitted (there IS no next fetch to price) —
+  // regression: the strict inequality alone read 0 < 0 (or NaN) as "keep fetching" with an empty list
+  assert.equal(
+    uncertaintyBreakEvenStop({ result: missingWeight, expectations: EXPECTATIONS, candidates: [], projectedCostCents: 0, attrValue: 5, fieldConfidence }),
+    true, 'no candidates + zero projected cost ⇒ still stop');
+  assert.equal(
+    uncertaintyBreakEvenStop({ result: missingWeight, expectations: EXPECTATIONS, candidates: [], attrValue: 5, fieldConfidence }),
+    true, 'no candidates + omitted projected cost ⇒ still stop (never a NaN keep-fetching)');
   // a nearly-grounded result with only a weak retailer candidate + a high projected cost ⇒ stop
   assert.equal(
     uncertaintyBreakEvenStop({ result: grounded, expectations: EXPECTATIONS, candidates: [SHOP], projectedCostCents: 12, attrValue: 5, fieldConfidence }),
@@ -112,6 +127,29 @@ test('GA-0146c activeInferenceFetchEnabled — default OFF; opt-in via PRIM_ACTI
   } finally {
     if (prev === undefined) delete process.env.PRIM_ACTIVE_INFERENCE; else process.env.PRIM_ACTIVE_INFERENCE = prev;
   }
+});
+
+test('receipts — the recorded 91-row A/B fixture matches every number the README cites', async () => {
+  // Guards the published receipts against fixture drift. NB the summary key `skus_losing_gt5_attrs` is the
+  // harness's historical name for a `d_grounded <= -5` count — "lost 5 or more", not strictly ">5".
+  const { readFile } = await import('node:fs/promises');
+  const fixture = JSON.parse(await readFile(new URL('../ab/AB_ACTIVE_INFERENCE.json', import.meta.url), 'utf8'));
+  const rows = fixture.rows;
+  assert.equal(rows.length, 91, '91 rows');
+  const stops = {};
+  for (const r of rows) stops[r.on_stop ?? 'unrecorded'] = (stops[r.on_stop ?? 'unrecorded'] || 0) + 1;
+  assert.deepEqual(stops, { 'uncertainty-converged': 57, complete: 30, plateau: 1, budget: 1, unrecorded: 2 },
+    'stop-reason census as the README states it');
+  assert.equal(rows.filter((r) => r.status === 'ERRORED').length, 1, 'exactly one errored run');
+  const dg = rows.map((r) => r.d_grounded);
+  assert.equal(Math.min(...dg), -39, 'worst SKU lost 39 grounded attrs');
+  assert.equal(dg.filter((d) => d <= -5).length, fixture.summary.skus_losing_gt5_attrs,
+    'the loser-tail count is the ≥5-lost census (25) — the key name is historical');
+  assert.equal(fixture.summary.skus_losing_gt5_attrs, 25);
+  assert.deepEqual(
+    [fixture.summary.n, fixture.summary.mean_grounded_off, fixture.summary.mean_grounded_on,
+     fixture.summary.grounded_delta_pct, fixture.summary.cost_delta_pct, fixture.summary.PASS],
+    [91, 28.63, 27.29, -4.7, -50.2, false], 'summary verdict as the README states it');
 });
 
 test('rework guard — uncertaintyProMinGroundedAttrs defaults to the rich-card threshold, env-dialable', () => {

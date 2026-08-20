@@ -66,19 +66,24 @@ env-config helper directly. For this work sample those seams are decoupled, stru
 otherwise intact:
 
 - The runs-table query became an injected `RunsSource` interface; the production SQL
-  aggregate is preserved verbatim in its docblock.
+  aggregate is preserved verbatim in its docblock. pg returns `NUMERIC[]` as strings, so
+  the sweep coerces `scores` with `.map(Number)` exactly as the engine's implementation
+  did — a straight pg-wired source needs no extra mapping.
 - The two prom-client gauges and the logger became optional injected `AlarmSinks`
   (structurally compatible with prom-client and pino), defaulting to no-ops.
-- `envNumOr` is inlined as a small stub of the engine's env-config helper.
+- `envNumOr` is inlined as a small stub of the engine's env-config helper — engine
+  parity included: a declared-but-unset var (empty or whitespace-only) behaves as unset.
 - The three detectors are verbatim.
 
 ## Receipts
 
-- **14 tests, all passing** (`pnpm --filter @bargo/determinism-alarm test`): 11 ported
+- **16 tests, all passing** (`pnpm --filter @bargo/determinism-alarm test`): 11 ported
   detector tests including the exact production-incident shape (0.88 → 0.69 → 0.62 trips
-  at drop ≈ 0.26), plus 3 added tests proving the decoupled sweep runs against in-memory
-  fakes — gauge set, one operator line per regression, source failure non-fatal.
-- 201 LOC source, 134 LOC tests; no runtime dependencies.
+  at drop ≈ 0.26), plus 5 added tests proving the decoupled edges — the sweep against
+  in-memory fakes (gauge set, one operator line per regression, source failure
+  non-fatal), pg string-score coercion, and env-tunable engine parity (whitespace-only =
+  unset).
+- 211 LOC source, 175 LOC tests; no runtime dependencies.
 - In production the sweep runs nightly (24 h interval, 5 min initial delay) alongside the
   retention pruner, feeding two operator-panel gauges.
 

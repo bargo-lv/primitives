@@ -173,6 +173,8 @@ def main() -> int:
     off_g = sum(r["off_grounded"] for r in done) / n
     on_c = sum(r["on_cost_cents"] for r in done) / n
     off_c = sum(r["off_cost_cents"] for r in done) / n
+    # "lost 5 or more" (d ≤ −5) — recorded under the historical summary key name skus_losing_gt5_attrs,
+    # kept as-is so the harness stays in correspondence with its recorded output.
     lost5 = sum(1 for r in done if r["d_grounded"] <= -5)
     gained = sum(1 for r in done if r["d_grounded"] > 0)
     g_delta_pct = ((on_g - off_g) / off_g * 100) if off_g else 0.0
@@ -194,8 +196,8 @@ def main() -> int:
     print(f"  n={summary['n']}")
     print(f"  mean grounded : {off_g:.1f} → {on_g:.1f}  ({g_delta_pct:+.1f}%)")
     print(f"  mean cost     : {off_c:.2f}¢ → {on_c:.2f}¢  ({c_delta_pct:+.1f}%)")
-    print(f"  SKUs losing >5 attrs: {lost5}   |   SKUs gaining: {gained}")
-    print(f"  GATE (cost≤0% AND grounding≥-5% AND ≤5 SKUs lose >5): {'PASS ✅' if summary['PASS'] else 'FAIL ❌'}")
+    print(f"  SKUs losing ≥5 attrs: {lost5}   |   SKUs gaining: {gained}")
+    print(f"  GATE (cost≤0% AND grounding≥-5% AND ≤5 SKUs lose ≥5): {'PASS ✅' if summary['PASS'] else 'FAIL ❌'}")
     out = json.loads(Path(args.out).read_text())
     out["summary"] = summary
     Path(args.out).write_text(json.dumps(out, indent=2) + "\n")

@@ -40,7 +40,11 @@ export interface AlarmLogger {
  *     HAVING COUNT(*) >= 2
  *
  * i.e. per-(org, canonical_key) completeness_score timelines over the recent window for products the org
- * ran ≥2 times (only those can regress), ascending by completed_at. */
+ * ran ≥2 times (only those can regress), ascending by completed_at.
+ *
+ * NOTE: pg returns NUMERIC[] as strings — the engine's implementation coerced with
+ * `(r.scores ?? []).map(Number)`. The sweep re-applies that coercion at the same edge, so a straight
+ * pg-wired implementation needs no extra mapping. */
 export interface RunsSource {
   loadScoreHistory(windowDays: number): Promise<ScoreTimeline[]>;
 }
@@ -58,9 +62,11 @@ export interface AlarmSinks {
 
 const noopLog: AlarmLogger = { info: () => {}, warn: () => {} };
 
-/** Inlined stub of the engine's env-config helper — numeric env var with a deterministic default. */
+/** Inlined stub of the engine's env-config helper — numeric env var with a deterministic default.
+ *  Engine parity: a declared-but-unset var (empty or whitespace-only, the compose `VAR: ${VAR:-}` shape)
+ *  behaves as unset — trimmed BEFORE the Number() coercion, because Number("  ") === 0, not NaN. */
 function envNumOr(name: string, fallback: number): number {
-  const raw = process.env[name];
+  const raw = process.env[name]?.trim();
   if (raw === undefined || raw === "") return fallback;
   const n = Number(raw);
   return Number.isFinite(n) ? n : fallback;
@@ -145,7 +151,11 @@ export async function runDeterminismAlarms(
 ): Promise<{ regressions: ScoreRegression[] }> {
   const log = sinks.log ?? noopLog;
   try {
-    const timelines = await runs.loadScoreHistory(windowDays);
+    const rows = await runs.loadScoreHistory(windowDays);
+    // pg returns NUMERIC[] as strings — the engine's loadScoreHistory coerced with (r.scores ?? []).map(Number).
+    // The coercion stays at this edge so a straight pg-wired RunsSource still detects regressions instead of
+    // silently reporting none (string scores all fail Number.isFinite in the detector).
+    const timelines = rows.map((t) => ({ ...t, scores: (t.scores ?? []).map(Number) }));
     const regressions = detectScoreRegressions(timelines);
     sinks.determinismRegressions?.set(regressions.length);
     if (regressions.length) {

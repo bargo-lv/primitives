@@ -26,9 +26,11 @@ Three layers, deliberately separated:
 2. **`src/calibration-store.mjs` — the apply seam.** Loads the persisted fitted model
    (a small JSON blob) and maps a raw confidence through it. This is the *single* seam the
    engine's confidence module calls, so calibration is the default confidence path, not a fork.
-3. **`bin/fit.mjs` — the offline fitter.** Fits on a labelled evidence file, self-checks
-   fitted-vs-raw ECE, writes the model with its baseline ECE in `meta`, and doubles as the
-   drift monitor (`--drift`, exit 3 when recalibration is due).
+3. **`bin/fit.mjs` — the offline fitter.** Fits on a labelled evidence file (malformed rows —
+   a non-boolean `correct` label or a non-numeric score — are dropped loudly, never coerced,
+   and don't count toward the ≥4-pair fit gate), self-checks fitted-vs-raw ECE, writes the
+   model with its baseline ECE in `meta`, and doubles as the drift monitor (`--drift`, exit 3
+   when recalibration is due).
 
 ## Design decisions
 
@@ -37,8 +39,10 @@ Three layers, deliberately separated:
   Shipping calibration is opt-in-by-data: the model file's existence *is* the switch.
 - **A corrupt model can never break the hot path.** Any parse/read failure falls back to
   identity silently; the fitter is the place to be loud, not the request path.
-- **mtime-cached model load.** A scheduled out-of-band re-fit is picked up without a process
-  restart, while the hot path pays one `stat` per load instead of a full read+parse.
+- **(path + mtime)-cached model load.** A scheduled out-of-band re-fit is picked up without a
+  process restart, while the hot path pays one `stat` per load instead of a full read+parse.
+  The path is part of the cache key: re-pointing `PRIM_CALIBRATION_MODEL_PATH` at a different
+  file always loads that file, even when the two files' mtimes collide.
 - **Refuse-to-write on regression.** If the fitted model's ECE is *worse* than the raw
   hand-tuned constants on the evidence, `bin/fit.mjs` refuses to persist it
   (retire-with-evidence) — identity stands.
@@ -92,11 +96,12 @@ key safety property — **zero** of the ~20 correct weights were penalized. The 
 *rose* when the score stopped being flat; that spread is what an isotonic/Platt re-fit then
 maps back onto honest probabilities — the reason FIT is machinery, not a one-off constant.
 
-**This package's own receipts:** 16 tests, all passing
-(`pnpm --filter @bargo/calibration test`) — ported verbatim from the engine's suite:
-PAV violation-pooling, Platt separation, ECE extremes, flag gating, identity-by-default,
-corrupt/absent model fallback, drift-threshold verdicts. 213 LOC source + 96 LOC fitter,
-175 LOC tests; no runtime dependencies.
+**This package's own receipts:** 19 tests, all passing
+(`pnpm --filter @bargo/calibration test`) — the fit/apply/drift lanes ported verbatim from
+the engine's suite (PAV violation-pooling, Platt separation, ECE extremes, flag gating,
+identity-by-default, corrupt/absent model fallback, drift-threshold verdicts), plus
+regression lanes for the model-path cache key and the fitter's malformed-label drop guard.
+215 LOC source + 108 LOC fitter, 264 LOC tests; no runtime dependencies.
 
 ## Usage
 

@@ -3,7 +3,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { writeFileSync, mkdirSync, rmSync } from 'node:fs';
+import { writeFileSync, mkdirSync, rmSync, utimesSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { resolve } from 'node:path';
 import { fitIsotonic } from '../src/calibration.mjs';
@@ -49,6 +49,25 @@ test('applies the fitted map when a model is present and calibration enabled', a
   assert.ok(lo <= 0.5, `low raw score maps low (got ${lo})`);
   assert.ok(hi >= 0.5, `high raw score maps high (got ${hi})`);
   assert.ok(hi >= lo, 'monotone');
+});
+
+test('re-pointing PRIM_CALIBRATION_MODEL_PATH loads the NEW model even when mtimes collide (path is part of the cache key)', async () => {
+  // Regression: the cache was keyed by mtime ONLY — switching the model path to a different file whose
+  // mtimeMs happened to equal the cached one silently served the STALE model.
+  const A = resolve(TMP, 'model-a.json');
+  const B = resolve(TMP, 'model-b.json');
+  writeFileSync(A, JSON.stringify({ kind: 'isotonic', points: [{ x: 0.5, y: 0.1 }] }));
+  writeFileSync(B, JSON.stringify({ kind: 'isotonic', points: [{ x: 0.5, y: 0.9 }] }));
+  const t = new Date(1767218400000); // identical mtime on both files — the collision that exposed the bug
+  utimesSync(A, t, t);
+  utimesSync(B, t, t);
+  const { calibrate, _resetCalibrationCache } = await import('../src/calibration-store.mjs');
+  delete process.env.PRIM_CALIBRATION; // default ON
+  process.env.PRIM_CALIBRATION_MODEL_PATH = A;
+  _resetCalibrationCache();
+  assert.equal(calibrate(0.5), 0.1, 'model A applies');
+  process.env.PRIM_CALIBRATION_MODEL_PATH = B; // switch WITHOUT resetting the cache — the hot-path scenario
+  assert.equal(calibrate(0.5), 0.9, 'model B must apply after the path switch (stale-cache regression)');
 });
 
 test.after(() => { try { rmSync(TMP, { recursive: true, force: true }); } catch {} });

@@ -25,12 +25,24 @@ const argv = process.argv.slice(2);
 const args = new Set(argv.filter((a) => a.startsWith('--')));
 const pairsPath = argv.find((a) => !a.startsWith('--')) || process.env.PRIM_CALIBRATION_EVIDENCE_PATH;
 
-/** Load the labelled (rawScore, correct) pairs from the evidence file. */
+/** Load the labelled (rawScore, correct) pairs from the evidence file. Mirrors cleanPairs
+ *  (src/calibration.mjs): a row whose `correct` is not a real boolean/0-1 label (e.g. the string
+ *  "true") or whose `score` is non-numeric is DROPPED, never coerced — the old `=== true` coercion
+ *  silently flipped actually-correct malformed rows to WRONG and fitted (and persisted) a
+ *  corrupted model from them. Dropped rows also must not count toward the ≥4 fit gate. */
 function loadPairs() {
   if (!pairsPath) return null;
   const raw = JSON.parse(readFileSync(pairsPath, 'utf8'));
   const rows = Array.isArray(raw) ? raw : Array.isArray(raw?.pairs) ? raw.pairs : [];
-  return rows.map((p) => ({ score: p?.score, correct: p?.correct === true || p?.correct === 1 }));
+  const out = [];
+  let dropped = 0;
+  for (const p of rows) {
+    const y = p?.correct === true || p?.correct === 1 ? true : p?.correct === false || p?.correct === 0 ? false : null;
+    if (y == null || !Number.isFinite(Number(p?.score))) { dropped += 1; continue; }
+    out.push({ score: p.score, correct: y });
+  }
+  if (dropped) console.log(`GA-0149l fit: dropped ${dropped} malformed row(s) (correct must be true/false/1/0, score numeric).`);
+  return out;
 }
 
 function main() {

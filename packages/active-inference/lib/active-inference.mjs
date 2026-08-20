@@ -106,7 +106,8 @@ export function expectedUncertaintyReduction(candidate, result, expectations, { 
 /**
  * rankFetches(candidates, result, expectations) → the candidates ordered by expected uncertainty reduction
  * (desc) — the "fetch THIS next" list the agent is steered with. Ties keep input order (stable). Drops
- * zero-affinity URLs. Pure (SR-4).
+ * candidates with zero expected reduction — zero-affinity URLs, and ANY candidate once the result is fully
+ * grounded (nothing left to reduce ⇒ nothing worth fetching). Pure (SR-4).
  */
 export function rankFetches(candidates, result, expectations, opts = {}) {
   const scored = (Array.isArray(candidates) ? candidates : [])
@@ -125,6 +126,10 @@ export function rankFetches(candidates, result, expectations, opts = {}) {
  * of weighted uncertainty (reuse PRIM_ATTR_VALUE_CENTS via the caller).
  */
 export function uncertaintyBreakEvenStop({ result, expectations, candidates = [], projectedCostCents, attrValue, fieldConfidence }) {
+  // The documented invariant, enforced unconditionally: no candidates ⇒ nothing to reduce ⇒ stop. Without
+  // this guard a zero/omitted projectedCostCents made the strict inequality read "keep fetching" with an
+  // EMPTY candidate list — the exact wandering shape this stop exists to kill.
+  if (!Array.isArray(candidates) || candidates.length === 0) return true;
   const best = candidates.reduce(
     (m, c) => Math.max(m, expectedUncertaintyReduction(c, result, expectations, { fieldConfidence })), 0);
   return best * attrValue < projectedCostCents;

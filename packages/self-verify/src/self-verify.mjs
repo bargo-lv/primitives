@@ -46,6 +46,21 @@ function collapseDigitSeparators(s) {
 }
 
 /**
+ * Thousands-ONLY collapse for the ANCHORED scaled lanes (GA-0159d): a separator is eaten only when a full
+ * 3-digit group follows ("1.500"→"1500", "12 345"→"12345", repeated for "1 234 567"), so DECIMAL forms stay
+ * intact. The full collapse above eats decimals too ("10.0"→"100", "1,50"→"150") — harmless in the base token
+ * lane, where value tokens are collapsed symmetrically, but fatal under a unit/label anchor: it hands the
+ * anchored regex a numerically DIFFERENT figure, so a page stating "Gewicht: 1,0 g" would "verify"
+ * net_weight_kg=0.01 (scaled form 10 matching the mangled "10 g") — exactly the refutation power the anchors
+ * exist to preserve. Same separator set as the full collapse (dot, comma, space, NBSP, narrow NBSP, thin space).
+ */
+function collapseThousandsSeparators(s) {
+  let out = String(s || '');
+  for (let i = 0; i < 4; i++) out = out.replace(/(\d)[.,    ](\d{3})(?!\d)/g, '$1$2');
+  return out;
+}
+
+/**
  * The significant tokens of a value that we require to appear at the source. NUMBERS are the strong signal
  * (a spec value is a number); words ≥3 chars back up pure-string fields (country, material, colour). Numbers
  * keep BOTH the dot and comma decimal forms so EU/US formatting never triggers a false contradiction.
@@ -100,8 +115,10 @@ const WEIGHT_LABEL_TOKENS = 'net\\s*weight|weight|gewicht|poids|masse|svars|peso
 
 /** True when a SCALED numeric variant of `value` appears in the haystack ADJACENT to its page unit
  *  ("0.01" in a *_kg attr matches "10 g" / "10g" / "10,0 g"), or — for weight-class attrs — right after a
- *  weight LABEL on a unit-silent page ("Weight: 10"). Anchored either way — never a bare-number match. */
-function unitScaledMatch(value, attrName, hay, hayCollapsed) {
+ *  weight LABEL on a unit-silent page ("Weight: 10"). Anchored either way — never a bare-number match.
+ *  `hayThousands` is the THOUSANDS-ONLY collapse (collapseThousandsSeparators), NEVER the full decimal-eating
+ *  collapse — the anchors must see the page's decimal forms intact or a numerically different figure matches. */
+function unitScaledMatch(value, attrName, hay, hayThousands) {
   const suffix = attrUnitSuffix(attrName);
   if (!suffix) return false;
   const n = Number(String(value).replace(',', '.').replace(/[^0-9.\-]/g, ''));
@@ -114,12 +131,12 @@ function unitScaledMatch(value, attrName, hay, hayCollapsed) {
     for (const f of forms) {
       const fEsc = f.replace('.', '\\.');
       const re = new RegExp(`(^|[^0-9.,])${fEsc}\\s*${unit}\\b`);
-      if (re.test(hay) || re.test(hayCollapsed)) return true;
+      if (re.test(hay) || re.test(hayThousands)) return true;
       if (weightClass) {
         // label-anchored, unit-silent: "weight: 10" / "gewicht 10" — the trailing boundary keeps "10" from
         // matching inside "100"; the ≤20-char gap covers ":", padding, and table separators post-normalize.
         const lre = new RegExp(`(?:${WEIGHT_LABEL_TOKENS})[^0-9\\n]{0,20}${fEsc}(?:[^0-9.,]|$)`, 'i');
-        if (lre.test(hay) || lre.test(hayCollapsed)) return true;
+        if (lre.test(hay) || lre.test(hayThousands)) return true;
       }
     }
   }
@@ -144,7 +161,8 @@ export function valueAppearsIn(value, haystack, attrName = '') {
     const collapsed = collapseDigitSeparators(t); // "1,500"→"1500", "1.09"→"109"
     return collapsed !== t && (hay.includes(collapsed) || hayCollapsed.includes(collapsed));
   })) return true;
-  return unitScaledMatch(value, attrName, hay, hayCollapsed);
+  // the anchored scaled lanes get the thousands-only collapse — decimals intact (see collapseThousandsSeparators)
+  return unitScaledMatch(value, attrName, hay, collapseThousandsSeparators(hay));
 }
 
 // GA-0159c piece 4 — NET-vs-GROSS label ADJACENCY (flag PRIM_WEIGHT_BASIS_V2, default-OFF). gt-003: the model
@@ -160,8 +178,10 @@ import { GTIN_ATTR_RE, gs1CheckOk, textMentionsSku, gs1PrefixCountry } from './h
 import { normalizeCountryOfOrigin } from './helpers.mjs'; // GA-0159e scope 3 — manufacturer-entity country read
 
 /** Normalize an identity code for substring matching (mirrors extraction-fallback's normCode): lower-case,
- *  strip spaces/dots/slashes/hyphens so "RLY204-B1" matches a page's "RLY 204 B1". Pure (SR-4). */
-const normId = (s) => String(s || '').toLowerCase().replace(/[\s./_-]+/g, '');
+ *  strip EVERY non-alphanumeric character so "RLY204-B1" matches a page's "RLY 204 B1" — and a stray
+ *  import-noise character ("RLY204*B1") can never block the match (the GA-0155g §2 lesson normCode already
+ *  carries: a fixed separator allowlist is defeated by the next new noise char). Pure (SR-4). */
+const normId = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '');
 
 export function grossLabeledOnly(value, attrName, evText) {
   const hay = normalizeHaystack(evText);

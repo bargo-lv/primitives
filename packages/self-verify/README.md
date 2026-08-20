@@ -30,7 +30,9 @@ keyed by `source_url`) and applies a strict asymmetry:
   ADJACENT to its unit token ("10 g"), never as a bare number, so the scaled
   lane adds match opportunities without collapsing refutation power. A
   weight-LABEL lane handles unit-silent datasheets that state literally
-  `Weight: 10`.
+  `Weight: 10`. The anchored lanes see the page through a thousands-ONLY
+  separator collapse ("1.500 g" → "1500 g") that leaves decimal forms intact,
+  so a page stating "1,0 g" can never verify a 10 g claim.
 
 On top of the fidelity check sit three flag-gated identity/basis lanes:
 
@@ -86,7 +88,7 @@ declined to claim.
 
 ## Receipts
 
-- **32 tests, 453 test LOC** (`node --test`), against a 537-line module +
+- **34 tests, 485 test LOC** (`node --test`), against a 557-line module +
   248-line vendored-helpers seam. Run: `pnpm --filter @bargo/self-verify test`.
 - The fixture classes are real production incidents, scrubbed: the correct
   0.01 kg falsely refuted against a "10 g" page (verifier false-negative);
@@ -106,9 +108,11 @@ The matching note: [bargo.lv/notes/primitive-self-verify](https://bargo.lv/notes
 ## Shape
 
 ```
-src/self-verify.mjs   the primitive, verbatim from production (env flags renamed PRIM_*)
+src/self-verify.mjs   the primitive, ported from production (env flags renamed PRIM_*; two
+                      review fixes applied: decimal-safe scaled anchors, generalized
+                      identity-code strip — each pinned by a regression test)
 src/helpers.mjs       vendored seams: weight/gross regexes, GS1 helpers, country normalizer
-test/                 32 tests, node --test, standalone
+test/                 34 tests, node --test, standalone
 ```
 
 ---

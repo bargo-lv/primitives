@@ -51,7 +51,7 @@ describe("GA-0149m betaBernoulliTrust", () => {
   });
 });
 
-describe("GA-0149m adaptiveReputationEnabled flag (default OFF = byte-identical)", () => {
+describe("GA-0149m adaptiveReputationEnabled flag (default ON; 0 restores the byte-identical fixed step)", () => {
   const prev = process.env.PRIM_ADAPTIVE_REPUTATION;
   afterEach(() => {
     if (prev === undefined) delete process.env.PRIM_ADAPTIVE_REPUTATION;

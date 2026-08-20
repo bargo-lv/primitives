@@ -17,11 +17,13 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 export const calibrationModelPath = () =>
   process.env.PRIM_CALIBRATION_MODEL_PATH || resolve(HERE, '../data/calibration-model.json');
 
-let _cache = null; // { mtime, model } — cached so the hot path doesn't re-read the file each attribute.
+let _cache = null; // { path, mtime, model } — cached so the hot path doesn't re-read the file each attribute.
 
 /**
- * GA-0149l — load the fitted calibration model, or null when absent/disabled. Cached by file mtime so an
+ * GA-0149l — load the fitted calibration model, or null when absent/disabled. Cached by path + file mtime so an
  * out-of-band re-fit (scheduled recalibration) is picked up without a restart, but the hot path pays one stat.
+ * The PATH is part of the cache key: an mtime-only key served a STALE model when PRIM_CALIBRATION_MODEL_PATH
+ * was re-pointed at a different file whose mtime happened to match the cached one.
  * Model shape: { kind:'isotonic'|'platt', ... , meta:{ baseline_ece, fitted_at, n } }.
  */
 export function loadCalibrationModel() {
@@ -30,9 +32,9 @@ export function loadCalibrationModel() {
   try {
     if (!existsSync(p)) return null;
     const { mtimeMs } = statSync(p);
-    if (_cache && _cache.mtime === mtimeMs) return _cache.model;
+    if (_cache && _cache.path === p && _cache.mtime === mtimeMs) return _cache.model;
     const model = JSON.parse(readFileSync(p, 'utf8'));
-    _cache = { mtime: mtimeMs, model };
+    _cache = { path: p, mtime: mtimeMs, model };
     return model;
   } catch {
     return null; // a corrupt model file must never break the hot path — identity fallback.

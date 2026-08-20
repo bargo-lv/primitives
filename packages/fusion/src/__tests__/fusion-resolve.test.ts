@@ -79,6 +79,21 @@ describe("GA-0159b cross-unit valueKey", () => {
     } finally { disarm(); }
   });
 
+  it("flag ON: a signed magnitude keeps its sign — '-5 kg' never groups with '5 kg'", () => {
+    arm();
+    try {
+      // lane (a): the sign is part of the magnitude, not a discarded prefix
+      expect(valueKey("-5 kg")).toBe("mass:-5");
+      expect(valueKey("-5 kg")).not.toBe(valueKey("5 kg"));
+      // lanes agree: a bare "-5" under a *_kg field keys identically to a self-described "-5 kg"
+      expect(valueKey("-5", "net_weight_per_unit_kg")).toBe(valueKey("-5 kg"));
+      // and sub-unit conversion carries the sign through ("-5 g" → -0.005 kg)
+      expect(valueKey("-5 g")).toBe("mass:-0.005");
+    } finally { disarm(); }
+    // flag OFF keeps the legacy signed leading-magnitude key
+    expect(valueKey("-5 kg")).toBe("-5");
+  });
+
   it("flag ON: resolveField groups cross-unit agreement instead of splitting it (field name threaded)", () => {
     arm();
     try {

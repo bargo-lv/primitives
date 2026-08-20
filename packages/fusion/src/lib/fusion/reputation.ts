@@ -17,11 +17,13 @@ const COLD_START = 0.5;
 // Beta-Bernoulli posterior over the SAME (wins, conflicts_lost) counts the table already keeps replaces the
 // hand-tuned step with a principled one whose EFFECTIVE step auto-anneals: trust = (wins+α)/(wins+losses+α+β).
 // With α=β=1 (Laplace) the 1st win jumps trust 0.50→0.67 but the 100th barely moves it — the diminishing-return
-// behaviour a fixed step lacks. Flag PRIM_ADAPTIVE_REPUTATION, default OFF → the ±step UPSERT is byte-identical.
+// behaviour a fixed step lacks. Flag PRIM_ADAPTIVE_REPUTATION, default ON; setting it to 0 restores the
+// byte-identical ±step UPSERT.
 const PRIOR_ALPHA = Number(process.env.PRIM_REPUTATION_PRIOR_ALPHA || 1);
 const PRIOR_BETA = Number(process.env.PRIM_REPUTATION_PRIOR_BETA || 1);
 
-/** GA-0149m — the adaptive-reputation flag. Default OFF → the fixed ±0.02 nudge (byte-identical). */
+/** GA-0149m — the adaptive-reputation flag. Default ON; PRIM_ADAPTIVE_REPUTATION=0 restores the fixed
+ *  ±0.02 nudge (byte-identical fallback). */
 export const adaptiveReputationEnabled = (): boolean => process.env.PRIM_ADAPTIVE_REPUTATION !== "0";
 
 /**
@@ -57,7 +59,8 @@ export function betaBernoulliTrust(
 // know little about over one we know is average. Env-tunable; the oracle (Phase D) tunes it to the I-1 band.
 const EXPLORE_BONUS = Number(process.env.PRIM_EXPLORE_BONUS || 1.0);
 
-/** GA-0149o — the exploration flag. Default OFF → selection is pure-mean exploitation (byte-identical). */
+/** GA-0149o — the exploration flag. Default ON; PRIM_EXPLORATION=0 restores pure-mean exploitation
+ *  (byte-identical fallback). */
 export const explorationEnabled = (): boolean => process.env.PRIM_EXPLORATION !== "0";
 
 /**

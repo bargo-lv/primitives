@@ -59,7 +59,7 @@ describe("GA-0149o explorationTrust = mean + β·stdev (UCB)", () => {
   });
 });
 
-describe("GA-0149o explorationEnabled flag (default OFF = byte-identical)", () => {
+describe("GA-0149o explorationEnabled flag (default ON; 0 restores byte-identical pure exploitation)", () => {
   const prev = process.env.PRIM_EXPLORATION;
   afterEach(() => {
     if (prev === undefined) delete process.env.PRIM_EXPLORATION;

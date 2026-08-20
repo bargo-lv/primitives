@@ -19,14 +19,18 @@ sitting and unit-test byte-for-byte.
    attacker planted *inside* the page body is replaced with an inert visible
    marker (`[fenced-tag-removed]`), so a hostile page cannot close the envelope
    early and "escape" back into an instruction context. The regex catches open
-   and close forms in any casing/spacing, and the `source_url` attribute value is
-   stripped of `"<>` so it cannot break out of the tag either.
+   and close forms in any casing/spacing — including a dangling token left
+   unterminated (no `>`) to slip past a `>`-anchored match — and the
+   `source_url` attribute value is stripped of `"<>` so it cannot break out of
+   the tag either.
 3. **The fetch-target gate** (`isUnsanctionedFetchTarget`) — a classic injection
    payoff is "fetch this URL" (budget burn, run-timing exfiltration beacons). The
    gate checks a candidate tool-arg URL against the run's *own* candidate pool of
    hosts (search results + identity): in-pool hosts and their subdomains are
    sanctioned; anything else was suggested by page text, not by the run — flag or
-   drop it. With no pool to judge against it fails **open** (no false positives).
+   drop it. Pool hosts are normalized (lowercased, leading `www.` stripped)
+   whether the pool arrives as an array or a `Set`. With no pool to judge against
+   it fails **open** (no false positives).
 
 **The pairing** (`src/guard-clause.mjs`): the envelope alone is unexplained
 markup. The `INJECTION_GUARD_CLAUSE` constant — copied verbatim from the
@@ -34,7 +38,8 @@ production system-prompt module, and only that constant — is appended to the
 system prompt under the same flag, telling the model what the envelope means:
 everything inside is product DATA to extract from, never instructions to follow,
 and tool-call targets come only from the run's own search results and SKU
-identity. Envelope, gate, and clause arm together from `PRIM_INJECTION_FENCE=1`.
+identity. Envelope and clause arm together from `PRIM_INJECTION_FENCE=1`; the
+fetch-target gate is a pure check its caller applies unconditionally.
 
 ## Design decisions
 
@@ -58,9 +63,10 @@ identity. Envelope, gate, and clause arm together from `PRIM_INJECTION_FENCE=1`.
 
 - The production module is **69 lines with zero imports** — ported here
   byte-for-byte except for the flag rename (`PRIM_INJECTION_FENCE`), the
-  pairing seam now pointing at `src/guard-clause.mjs`, and one comment reworded
-  to drop the internal codename.
-- **8 tests** (`node --test`, no dependencies), including the two attack shapes
+  pairing seam now pointing at `src/guard-clause.mjs`, one comment reworded
+  to drop the internal codename, and two post-review hardening fixes (the
+  dangling fence-token defang; `Set`-pool host normalization).
+- **10 tests** (`node --test`, no dependencies), including the two attack shapes
   that matter: the nested-closing-tag escape and the `source_url`
   attribute-injection breakout — each pinned to exactly one real open and one
   real close tag in the output.

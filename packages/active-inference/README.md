@@ -21,17 +21,20 @@ Five pure functions (SR-4 — no I/O, no engine state):
    `/product/`, `/artikel/` paths too), so the module refuses to pretend otherwise.
 2. **`expectedUncertaintyReduction(candidate, result, expectations)`** — the expected drop
    in total weighted uncertainty if this candidate is fetched next:
-   Σ over still-uncertain expectation fields of `priorWeight × (1 − confidence_f) × affinity`.
-   A datasheet for a missing mandatory field ≫ a redundant page for grounded ones.
+   Σ over still-uncertain expectation fields of `priorWeight × (1 − confidence_f) × affinity`
+   (the image + steering-bucket fields are excluded — a spec-doc fetch is never credited for
+   them). A datasheet for a missing mandatory field ≫ a redundant page for grounded ones.
 3. **`rankFetches(candidates, result, expectations)`** — candidates ordered by expected
-   reduction (stable ties, zero-affinity dropped) — the "fetch THIS next" list the agent is
-   steered with. This directed-foraging reordering is the module's real contribution.
+   reduction (stable ties; zero-expected-reduction candidates dropped — zero-affinity URLs,
+   and any candidate once the result is fully grounded) — the "fetch THIS next" list the
+   agent is steered with. This directed-foraging reordering is the module's real contribution.
 4. **`uncertaintyBreakEvenStop({...})`** — the principled termination: stop when
    `expected_ΔU(best) × attrValue < projectedCostCents` — the Weitzman (Pandora's box)
    break-even made uncertainty-explicit. *This is the part the benchmark refuted in its
    original form — see below.*
 5. **`currentUncertainty(result, expectations)`** — the scalar the policy minimizes,
-   `U = Σ priorWeight_f × (1 − confidence_f)`, for caller telemetry.
+   `U = Σ priorWeight_f × (1 − confidence_f)` (the steering bucket excluded), for caller
+   telemetry.
 
 The confidence feeding all of this is the engine's *calibrated* confidence (see
 `@bargo/calibration`), so "high uncertainty" is a real signal, not noise.
@@ -51,8 +54,8 @@ This primitive is published *because* the benchmark said no, not despite it.
   always run; only the ~12× pro rung can be uncertainty-refused. The `rankFetches`
   reordering is unchanged.
 - **Reworked policy, full paired A/B re-run** (the fixture in `ab/`): mean grounded attrs
-  28.63 → 27.29 (**−4.7%**) at **−50.2% cost** — but **25/91 SKUs lost >5 grounded attrs
-  (worst −39)** against the gate's allowance of ≤5. Mean fine, tail unacceptable:
+  28.63 → 27.29 (**−4.7%**) at **−50.2% cost** — but **25/91 SKUs lost ≥5 grounded attrs
+  (worst −39)** against the gate's allowance of ≤5 such SKUs. Mean fine, tail unacceptable:
   **still FAIL**.
 - **Follow-up guard** (`uncertaintyProMinGroundedAttrs`, default 20): the loser tail was
   thin cards being starved of their pro escalation, so the pro-rung refusal now only fires
@@ -74,7 +77,7 @@ This primitive is published *because* the benchmark said no, not despite it.
   flag-OFF oracle; the harness checkpoints each wave and resumes, so a crashed run never
   re-spends completed SKUs.
 - **The gate scores the tail, not just the mean.** `PASS` requires cost same-or-lower AND
-  mean grounding within ~5% AND ≤5 SKUs losing >5 attrs — which is exactly the criterion
+  mean grounding within ~5% AND ≤5 SKUs losing ≥5 attrs — which is exactly the criterion
   that caught the −4.7%-mean/27%-loser-tail rework.
 
 ## Prior art
@@ -108,13 +111,16 @@ plumbing not included here); `ab/AB_ACTIVE_INFERENCE.json` is its recorded 91-ro
 
 ## Receipts
 
-- **10 tests, all passing** (`pnpm --filter @bargo/active-inference test`): the engine's
-  ported affinity/ranking/break-even/uncertainty assertions plus two added seam tests
-  (spec-doc ER excludes image/steering fields; missing injection fails loudly).
-- 146 LOC source, 127 LOC tests; no runtime dependencies.
+- **12 tests, all passing** (`pnpm --filter @bargo/active-inference test`): the engine's
+  ported affinity/ranking/break-even/uncertainty assertions plus the publication-side
+  additions — two seam tests (spec-doc ER excludes image/steering fields; missing injection
+  fails loudly), a zero-expected-reduction drop pin, an empty-candidates stop-invariant
+  regression, and a fixture-receipts consistency check.
+- 151 LOC source, 165 LOC tests; no runtime dependencies.
 - The full paired A/B fixture: **91 rows**, per-SKU grounded-attr deltas, turns, and stop
-  reasons (57 × `uncertainty-converged`, 30 × `complete`); summary `PASS: false` —
-  grounding −4.7%, cost −50.2%, 25 SKUs losing >5 attrs, worst −39.
+  reasons (57 × `uncertainty-converged`, 30 × `complete`, 1 × `plateau`, 1 × `budget`,
+  2 unrecorded — one of them the single errored run); summary `PASS: false` —
+  grounding −4.7%, cost −50.2%, 25 SKUs losing ≥5 attrs, worst −39.
 - In production: `rankFetches` steering + the pro-rung-only stop are wired into the
   self-heal escalation loop behind `PRIM_ACTIVE_INFERENCE` (default OFF).
 

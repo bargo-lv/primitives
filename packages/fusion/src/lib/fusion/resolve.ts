@@ -33,8 +33,10 @@ function dimKey(unit: string, n: number): string | null {
 export function valueKey(value: unknown, fieldName = ""): string {
   if (fusionBasisOn()) {
     const s0 = String(value ?? "").trim().toLowerCase();
-    // lane (a): the value self-describes its unit — a PURE magnitude+unit form only (never prose)
-    const um = s0.match(/^-?(\d+(?:[.,]\d+)?)\s*(kg|g|mg|t|mm|cm|m)\b\s*$/);
+    // lane (a): the value self-describes its unit — a PURE magnitude+unit form only (never prose).
+    // The sign lives INSIDE the capture: "-5 kg" must key as mass:-5, never collapse into "5 kg"
+    // (and must agree with lane (b), where a bare "-5" under a *_kg field keeps its sign).
+    const um = s0.match(/^(-?\d+(?:[.,]\d+)?)\s*(kg|g|mg|t|mm|cm|m)\b\s*$/);
     if (um) {
       const n = Number(um[1]!.replace(",", "."));
       const k = Number.isFinite(n) ? dimKey(um[2]!, n) : null;
