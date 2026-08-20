@@ -1,0 +1,17 @@
+{
+  "name": "primitives",
+  "version": "0.1.0",
+  "private": true,
+  "license": "UNLICENSED",
+  "description": "Six runtime QA primitives extracted from the production enrichment engine behind unbin.io. Published as a work sample — see NOTICE.",
+  "packageManager": "pnpm@9.0.0",
+  "scripts": {
+    "test": "pnpm -r test",
+    "scrub": "bash scripts/scrub-gate.sh"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "typescript": "^5.6.0",
+    "vitest": "^2.1.0"
+  }
+}
