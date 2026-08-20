@@ -64,9 +64,11 @@ fetch-target gate is a pure check its caller applies unconditionally.
 - The production module is **69 lines with zero imports** — ported here
   byte-for-byte except for the flag rename (`PRIM_INJECTION_FENCE`), the
   pairing seam now pointing at `src/guard-clause.mjs`, one comment reworded
-  to drop the internal codename, and two post-review hardening fixes (the
-  dangling fence-token defang; `Set`-pool host normalization).
-- **10 tests** (`node --test`, no dependencies), including the two attack shapes
+  to drop the internal codename, and the review-pass hardening fixes (the
+  dangling fence-token defang; `Set`-pool host normalization; a stateless
+  exported fence regex; control characters stripped from the `source_url`
+  attribute so it can never split the open tag across lines).
+- **12 tests** (`node --test`, no dependencies), including the two attack shapes
   that matter: the nested-closing-tag escape and the `source_url`
   attribute-injection breakout — each pinned to exactly one real open and one
   real close tag in the output.
