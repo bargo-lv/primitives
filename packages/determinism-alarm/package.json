@@ -1,0 +1,11 @@
+{
+  "name": "@bargo/determinism-alarm",
+  "version": "0.1.0",
+  "private": true,
+  "license": "UNLICENSED",
+  "type": "module",
+  "description": "Peak-vs-latest completeness-regression + silent-seam liveness detectors from the production enrichment engine behind unbin.io.",
+  "scripts": {
+    "test": "vitest run"
+  }
+}
