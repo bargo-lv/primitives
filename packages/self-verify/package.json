@@ -1,0 +1,12 @@
+{
+  "name": "@bargo/self-verify",
+  "version": "0.1.0",
+  "private": true,
+  "license": "UNLICENSED",
+  "type": "module",
+  "description": "Citation self-verification before submit: every cited scalar attribute is re-checked against the evidence the run actually read — contradiction nulls, absence never does.",
+  "main": "src/self-verify.mjs",
+  "scripts": {
+    "test": "node --test \"test/*.test.mjs\""
+  }
+}
